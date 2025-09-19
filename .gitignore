@@ -18,3 +18,13 @@ scratchenv*
 cov_profile/
 html_cov/
 cov.lcov
+
+# Nix
+result
+result-*
+.direnv/
+
+# Deno
+.deno/
+flake.lock
+flake.lock

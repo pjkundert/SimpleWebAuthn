@@ -41,8 +41,37 @@ const MemoryStore = memoryStore(session);
 const {
   ENABLE_CONFORMANCE,
   ENABLE_HTTPS,
-  RP_ID = 'localhost',
+  RP_ID,
+  RP_NAME = 'SimpleWebAuthn Example',
+  EXPECTED_ORIGIN,
 } = process.env;
+
+// Determine RP_ID based on environment and configuration
+let rpID: string;
+if (RP_ID) {
+  rpID = RP_ID;
+} else if (ENABLE_HTTPS === 'true') {
+  // For HTTPS, we need a proper domain
+  console.error('Error: RP_ID environment variable is required when ENABLE_HTTPS=true');
+  console.error('Set RP_ID to your domain (e.g., RP_ID=webauthn-demo.your-domain.com)');
+  process.exit(1);
+} else {
+  // For local HTTP development, default to localhost
+  rpID = 'localhost';
+}
+
+console.log(`🌐 Using RP ID: ${rpID}`);
+
+// This value is set during server initialization based on configuration
+export let expectedOrigin = '';
+
+// Determine expected origin
+if (EXPECTED_ORIGIN) {
+  expectedOrigin = EXPECTED_ORIGIN;
+  console.log(`🌍 Using explicit expected origin: ${expectedOrigin}`);
+} else {
+  console.log(`🌍 Expected origin will be determined by server mode`);
+}
 
 app.use(express.static('./public/'));
 app.use(express.json());
@@ -79,11 +108,7 @@ if (ENABLE_CONFORMANCE === 'true') {
  * RP ID represents the "scope" of websites on which a credential should be usable. The Origin
  * represents the expected URL from which registration or authentication occurs.
  */
-export const rpID = RP_ID;
-// This value is set at the bottom of page as part of server initialization (the empty string is
-// to appease TypeScript until we determine the expected origin based on whether or not HTTPS
-// support is enabled)
-export let expectedOrigin = '';
+export { rpID };
 
 /**
  * 2FA and Passwordless WebAuthn flows expect you to be able to uniquely identify the user that
@@ -118,7 +143,7 @@ app.get('/generate-registration-options', async (req, res) => {
   } = user;
 
   const opts: GenerateRegistrationOptionsOpts = {
-    rpName: 'SimpleWebAuthn Example',
+    rpName: RP_NAME,
     rpID,
     userName: username,
     timeout: 60000,
@@ -294,10 +319,12 @@ app.post('/verify-authentication', async (req, res) => {
   res.send({ verified });
 });
 
-if (ENABLE_HTTPS) {
+if (ENABLE_HTTPS === 'true') {
   const host = '0.0.0.0';
   const port = 443;
-  expectedOrigin = `https://${rpID}`;
+  if (!EXPECTED_ORIGIN) {
+    expectedOrigin = `https://${rpID}`;
+  }
 
   https
     .createServer(
@@ -312,13 +339,17 @@ if (ENABLE_HTTPS) {
     )
     .listen(port, host, () => {
       console.log(`🚀 Server ready at ${expectedOrigin} (${host}:${port})`);
+      console.log(`🔒 Expected WebAuthn origin: ${expectedOrigin}`);
     });
 } else {
   const host = '127.0.0.1';
   const port = 8000;
-  expectedOrigin = `http://localhost:${port}`;
+  if (!EXPECTED_ORIGIN) {
+    expectedOrigin = `http://localhost:${port}`;
+  }
 
   http.createServer(app).listen(port, host, () => {
     console.log(`🚀 Server ready at ${expectedOrigin} (${host}:${port})`);
+    console.log(`🔒 Expected WebAuthn origin: ${expectedOrigin}`);
   });
 }
