@@ -24,6 +24,7 @@
             git
             gh # GitHub CLI for PR management
             cloudflared # Cloudflare tunnel for example project
+            jq # JSON processor for tunnel automation
 
             # Coverage reporting tools (for HTML generation)
             lcov
